@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-// Stack so Escape only closes the top-most modal.
+// Stack so Escape and back-button only close the top-most modal.
 const stack: string[] = [];
 
 interface ModalProps {
@@ -25,18 +25,37 @@ export function Modal({ open, onClose, title, children, footer, tall }: ModalPro
     stack.push(id);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    // Push history entry for Android back button / swipe gesture support
+    window.history.pushState({ modalId: id }, '');
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && stack[stack.length - 1] === id) {
         e.stopPropagation();
         onCloseRef.current();
       }
     };
+
+    const onPopState = () => {
+      if (stack[stack.length - 1] === id) {
+        onCloseRef.current();
+      }
+    };
+
     window.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', onPopState);
+
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPopState);
       const i = stack.lastIndexOf(id);
       if (i >= 0) stack.splice(i, 1);
       document.body.style.overflow = prevOverflow;
+
+      // If closed via UI (not via back button), revert the history entry
+      if (window.history.state?.modalId === id) {
+        window.history.back();
+      }
     };
   }, [open, id]);
 

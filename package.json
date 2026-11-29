@@ -1,5 +1,5 @@
 {
-  "name": "ownpasswords",
+  "name": "vaultly",
   "private": true,
   "version": "1.0.0",
   "description": "Offline-first, zero-knowledge password manager PWA",
