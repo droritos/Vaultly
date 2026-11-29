@@ -3,6 +3,7 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { SettingsProvider } from './state/SettingsContext';
 import { VaultProvider, useVault } from './state/VaultContext';
 import { ToastProvider } from './components/Toast';
+import { useBackButton } from './hooks/useBackButton';
 import { SetupScreen } from './screens/SetupScreen';
 import { UnlockScreen } from './screens/UnlockScreen';
 import { VaultScreen } from './screens/VaultScreen';
@@ -51,6 +52,10 @@ function Root() {
 
 function Main() {
   const [view, setView] = useState<'vault' | 'settings'>('vault');
+
+  // Android back button / swipe back returns to the vault view
+  useBackButton(view === 'settings', () => setView('vault'), 'screen-settings');
+
   return view === 'vault' ? (
     <VaultScreen onOpenSettings={() => setView('settings')} />
   ) : (

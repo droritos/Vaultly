@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useBackButton } from '../hooks/useBackButton';
 
-// Stack so Escape and back-button only close the top-most modal.
-const stack: string[] = [];
+// Stack so Escape only closes the top-most modal.
+const escapeStack: string[] = [];
 
 interface ModalProps {
   open: boolean;
@@ -17,47 +18,32 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, children, footer, tall }: ModalProps) {
   const id = useId();
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+
+  // Android hardware back button & swipe back gesture support
+  useBackButton(open, onClose, `modal-${id}`);
 
   useEffect(() => {
     if (!open) return;
-    stack.push(id);
+    escapeStack.push(id);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Push history entry for Android back button / swipe gesture support
-    window.history.pushState({ modalId: id }, '');
-
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && stack[stack.length - 1] === id) {
+      if (e.key === 'Escape' && escapeStack[escapeStack.length - 1] === id) {
         e.stopPropagation();
-        onCloseRef.current();
-      }
-    };
-
-    const onPopState = () => {
-      if (stack[stack.length - 1] === id) {
-        onCloseRef.current();
+        onClose();
       }
     };
 
     window.addEventListener('keydown', onKey);
-    window.addEventListener('popstate', onPopState);
 
     return () => {
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('popstate', onPopState);
-      const i = stack.lastIndexOf(id);
-      if (i >= 0) stack.splice(i, 1);
+      const i = escapeStack.lastIndexOf(id);
+      if (i >= 0) escapeStack.splice(i, 1);
       document.body.style.overflow = prevOverflow;
-
-      // If closed via UI (not via back button), revert the history entry
-      if (window.history.state?.modalId === id) {
-        window.history.back();
-      }
     };
-  }, [open, id]);
+  }, [open, onClose, id]);
 
   if (!open) return null;
 

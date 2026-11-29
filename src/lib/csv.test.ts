@@ -43,6 +43,30 @@ describe('CSV parsing', () => {
     });
   });
 
+  it('imports My Passwords CSV format with labels mapped to categories', () => {
+    const csv =
+      'title,account,username,password,website,fields,notes,labels,color\n' +
+      'Google,Personal,user@gmail.com,p@ss1,google.com,,important,Work,#ff0000\n' +
+      'Bank,,user123,secret,https://bank.com,,,Finance,#00ff00\n';
+    const entries = entriesFromCSV(csv);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({
+      title: 'Google',
+      username: 'user@gmail.com',
+      password: 'p@ss1',
+      url: 'google.com',
+      notes: 'important',
+      category: 'Work',
+    });
+    expect(entries[1]).toMatchObject({
+      title: 'Bank',
+      username: 'user123',
+      password: 'secret',
+      url: 'https://bank.com',
+      category: 'Finance',
+    });
+  });
+
   it('assumes name,url,username,password when there is no header', () => {
     const [e] = entriesFromCSV('Bank,https://bank.test,alice,pa55\n');
     expect(e).toMatchObject({ title: 'Bank', username: 'alice', password: 'pa55' });
@@ -59,6 +83,16 @@ describe('merge', () => {
     expect(r).toMatchObject({ added: 1, updated: 1, skipped: 1 });
     expect(r.data.entries.find((e) => e.id === '1')?.password).toBe('y');
     expect(r.data.categories).toEqual(['Games']);
+  });
+
+  it('enriches existing entries with fallback category when incoming has a specific category', () => {
+    const existing = normalizeEntry({ id: '1', title: 'Netflix', username: 'me', password: 'pw', category: 'Personal' });
+    const incoming = normalizeEntry({ title: 'Netflix', username: 'me', password: 'pw', category: 'Entertainment', url: 'netflix.com' });
+    const res = mergeVaults({ entries: [existing], categories: [] }, { entries: [incoming], categories: [] });
+    expect(res.updated).toBe(1);
+    expect(res.data.entries[0].category).toBe('Entertainment');
+    expect(res.data.entries[0].url).toBe('netflix.com');
+    expect(res.data.categories).toContain('Entertainment');
   });
 });
 

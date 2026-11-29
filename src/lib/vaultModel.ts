@@ -85,7 +85,7 @@ export interface MergeResult {
 export function mergeVaults(base: VaultData, incoming: VaultData): MergeResult {
   const entries = [...base.entries];
   const byId = new Map(entries.map((e, i) => [e.id, i]));
-  const prints = new Set(entries.map(fingerprint));
+  const byPrint = new Map(entries.map((e, i) => [fingerprint(e), i]));
   let added = 0;
   let updated = 0;
   let skipped = 0;
@@ -96,25 +96,55 @@ export function mergeVaults(base: VaultData, incoming: VaultData): MergeResult {
     if (idx !== undefined) {
       if (e.updatedAt > entries[idx].updatedAt) {
         entries[idx] = e;
-        prints.add(fingerprint(e));
+        byPrint.set(fingerprint(e), idx);
         updated++;
       } else skipped++;
       continue;
     }
     const fp = fingerprint(e);
-    if (prints.has(fp)) {
-      skipped++;
+    const printIdx = byPrint.get(fp);
+    if (printIdx !== undefined) {
+      const existing = entries[printIdx];
+      let changed = false;
+      const updatedEntry = { ...existing };
+      // If the existing entry has a fallback category or no category, and incoming has a real category:
+      if (
+        (existing.category === FALLBACK_CATEGORY || !existing.category) &&
+        e.category &&
+        e.category !== FALLBACK_CATEGORY
+      ) {
+        updatedEntry.category = e.category;
+        changed = true;
+      }
+      if (!existing.url && e.url) {
+        updatedEntry.url = e.url;
+        changed = true;
+      }
+      if (!existing.notes && e.notes) {
+        updatedEntry.notes = e.notes;
+        changed = true;
+      }
+      if (changed) {
+        updatedEntry.updatedAt = Date.now();
+        entries[printIdx] = updatedEntry;
+        updated++;
+      } else {
+        skipped++;
+      }
       continue;
     }
     byId.set(e.id, entries.length);
-    prints.add(fp);
+    byPrint.set(fp, entries.length);
     entries.push(e);
     added++;
   }
 
-  const categories = dedupeCaseInsensitive([...base.categories, ...incoming.categories]).filter(
-    (c) => !isBuiltInCategory(c),
-  );
+  const categories = dedupeCaseInsensitive([
+    ...base.categories,
+    ...incoming.categories,
+    ...entries.map((e) => e.category),
+  ]).filter((c) => !isBuiltInCategory(c));
+
   return { data: { entries, categories }, added, updated, skipped };
 }
 

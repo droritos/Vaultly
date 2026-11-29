@@ -68,15 +68,38 @@ type Field = 'title' | 'url' | 'username' | 'password' | 'notes' | 'category';
 
 /** Header names are compared lower-cased with spaces, dashes and underscores removed. */
 const HEADER_ALIASES: Record<Field, string[]> = {
-  title: ['name', 'title', 'account', 'accountname', 'site', 'sitename', 'service', 'entry', 'item', 'label'],
+  title: ['name', 'title', 'accountname', 'site', 'sitename', 'service', 'entry', 'item'],
   url: ['url', 'website', 'web', 'site url', 'siteurl', 'websiteurl', 'loginuri', 'uri', 'link', 'address', 'domain'],
-  username: ['username', 'user', 'userid', 'login', 'loginname', 'loginusername', 'email', 'emailaddress', 'mail'],
+  username: ['username', 'user', 'userid', 'login', 'loginname', 'loginusername', 'email', 'emailaddress', 'mail', 'account'],
   password: ['password', 'loginpassword', 'pass', 'passwd', 'pwd', 'secret'],
-  notes: ['note', 'notes', 'extra', 'comment', 'comments', 'description', 'remarks', 'info'],
-  category: ['category', 'folder', 'group', 'grouping', 'type', 'tag', 'tags'],
+  notes: ['note', 'notes', 'extra', 'comment', 'comments', 'description', 'remarks', 'info', 'fields'],
+  category: [
+    'category',
+    'categories',
+    'folder',
+    'folders',
+    'group',
+    'groups',
+    'grouping',
+    'type',
+    'tag',
+    'tags',
+    'label',
+    'labels',
+    'collection',
+    'collections',
+  ],
 };
 
 const normHeader = (h: string) => h.trim().toLowerCase().replace(/[\s_\-.]+/g, '');
+
+function cleanCategory(val: string): string {
+  const trimmed = val.trim().replace(/^[[{(]+|[\]})]+$/g, '').trim();
+  if (!trimmed) return '';
+  // If multiple tags are comma/semicolon-separated, pick the primary one
+  const first = trimmed.split(/[,;|]/)[0].trim();
+  return first;
+}
 
 /**
  * Imports a plain CSV/TSV. Recognises common exports (My Passwords, Google/Chrome,
@@ -91,8 +114,13 @@ export function entriesFromCSV(text: string): Entry[] {
   const map: Partial<Record<Field, number>> = {};
   for (const field of Object.keys(HEADER_ALIASES) as Field[]) {
     const aliases = HEADER_ALIASES[field].map(normHeader);
-    const idx = header.findIndex((h, i) => aliases.includes(h) && !Object.values(map).includes(i));
-    if (idx >= 0) map[field] = idx;
+    for (const alias of aliases) {
+      const idx = header.findIndex((h, i) => h === alias && !Object.values(map).includes(i));
+      if (idx >= 0) {
+        map[field] = idx;
+        break;
+      }
+    }
   }
   const hasHeader = map.password !== undefined || Object.keys(map).length >= 2;
   const columns: Partial<Record<Field, number>> = hasHeader
@@ -113,7 +141,7 @@ export function entriesFromCSV(text: string): Entry[] {
         username: get(row, 'username'),
         password: columns.password === undefined ? '' : (row[columns.password] ?? ''),
         notes: get(row, 'notes'),
-        category: get(row, 'category'),
+        category: cleanCategory(get(row, 'category')),
       }),
     )
     .filter((e) => e.password || e.username || e.url);
