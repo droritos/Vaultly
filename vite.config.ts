@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // GitHub Pages serves the site from https://<user>.github.io/<repo>/
 // Change this if the repository is renamed.
-const BASE = '/OwnPasswords/';
+const BASE = '/Vaultly/';
 
 export default defineConfig({
   base: BASE,

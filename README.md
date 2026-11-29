@@ -3,7 +3,7 @@
 Vaultly is a cute, offline-first, zero-knowledge password manager that runs as an installable PWA.
 Everything is encrypted on your device with the Web Crypto API. There is no backend, no account and no network calls.
 
-**Live:** https://droritos.github.io/OwnPasswords/
+**Live:** https://droritos.github.io/Vaultly/
 
 ## Features
 
@@ -39,7 +39,7 @@ Requires Node.js 20+.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173/OwnPasswords/
+npm run dev        # http://localhost:5173/Vaultly/
 npm test           # crypto / generator / CSV unit tests
 npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build (service worker active)
