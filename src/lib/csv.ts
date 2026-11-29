@@ -146,3 +146,30 @@ export function entriesFromCSV(text: string): Entry[] {
     )
     .filter((e) => e.password || e.username || e.url);
 }
+
+function escapeCSVField(str: string): string {
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/** Formats vault entries into RFC 4180 standard CSV. */
+export function entriesToCSV(entries: Entry[]): string {
+  const headers = ['title', 'username', 'password', 'url', 'category', 'notes'];
+  const lines = [headers.join(',')];
+
+  for (const e of entries) {
+    const row = [
+      escapeCSVField(e.title || ''),
+      escapeCSVField(e.username || ''),
+      escapeCSVField(e.password || ''),
+      escapeCSVField(e.url || ''),
+      escapeCSVField(e.category || ''),
+      escapeCSVField(e.notes || ''),
+    ];
+    lines.push(row.join(','));
+  }
+
+  return lines.join('\r\n') + '\r\n';
+}

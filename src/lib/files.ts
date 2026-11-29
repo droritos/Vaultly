@@ -63,3 +63,8 @@ export function backupFilename(date = new Date()): string {
   const d = date.toISOString().slice(0, 10);
   return `vaultly-${d}.vault.enc`;
 }
+
+export function csvFilename(date = new Date()): string {
+  const d = date.toISOString().slice(0, 10);
+  return `vaultly-${d}.csv`;
+}

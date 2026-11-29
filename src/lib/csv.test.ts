@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectDelimiter, entriesFromCSV, parseCSV } from './csv';
+import { detectDelimiter, entriesFromCSV, entriesToCSV, parseCSV } from './csv';
 import { mergeVaults, normalizeEntry, safeHttpUrl } from './vaultModel';
 
 describe('CSV parsing', () => {
@@ -70,6 +70,34 @@ describe('CSV parsing', () => {
   it('assumes name,url,username,password when there is no header', () => {
     const [e] = entriesFromCSV('Bank,https://bank.test,alice,pa55\n');
     expect(e).toMatchObject({ title: 'Bank', username: 'alice', password: 'pa55' });
+  });
+
+  it('exports entries to standard RFC 4180 CSV with quotes escaping', () => {
+    const entries = [
+      normalizeEntry({
+        title: 'Work, "Secret" Site',
+        username: 'user@work.com',
+        password: 'p,w"1\n2',
+        url: 'https://work.com',
+        category: 'Work',
+        notes: 'Multi\nline note',
+      }),
+    ];
+    const csv = entriesToCSV(entries);
+    expect(csv).toContain('title,username,password,url,category,notes');
+    expect(csv).toContain('"Work, ""Secret"" Site",user@work.com,"p,w""1\n2",https://work.com,Work,"Multi\nline note"');
+
+    // Round-trip check
+    const imported = entriesFromCSV(csv);
+    expect(imported).toHaveLength(1);
+    expect(imported[0]).toMatchObject({
+      title: 'Work, "Secret" Site',
+      username: 'user@work.com',
+      password: 'p,w"1\n2',
+      url: 'https://work.com',
+      category: 'Work',
+      notes: 'Multi\nline note',
+    });
   });
 });
 

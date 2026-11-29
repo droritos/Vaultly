@@ -26,8 +26,8 @@ import { useToast } from '../components/Toast';
 import { useVault, PasswordRequiredError, type ImportSummary } from '../state/VaultContext';
 import { useSettings } from '../state/SettingsContext';
 import { parseBackup, PBKDF2_ITERATIONS, type BackupFile } from '../lib/crypto';
-import { entriesFromCSV } from '../lib/csv';
-import { backupFilename, canShareFile, downloadText, makeFile, pickFile, shareFile } from '../lib/files';
+import { entriesFromCSV, entriesToCSV } from '../lib/csv';
+import { backupFilename, csvFilename, canShareFile, downloadText, makeFile, pickFile, shareFile } from '../lib/files';
 import { BiometricUnsupportedError, isBiometricAvailable } from '../lib/biometric';
 import { assessPassword } from '../lib/password';
 import { isBuiltInCategory } from '../lib/vaultModel';
@@ -58,6 +58,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [exportFile, setExportFile] = useState<File | null>(null);
   const [exportNeedsPassword, setExportNeedsPassword] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const [confirmCsvExport, setConfirmCsvExport] = useState(false);
   const [importBackup, setImportBackup] = useState<BackupFile | null>(null);
   const [csvEntries, setCsvEntries] = useState<Entry[] | null>(null);
   const [changePwOpen, setChangePwOpen] = useState(false);
@@ -104,9 +105,20 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
     }
   };
 
+  const prepareCsvExport = () => {
+    const entries = vault.data?.entries ?? [];
+    if (!entries.length) {
+      toast('No entries to export', 'info');
+      return;
+    }
+    const csv = entriesToCSV(entries);
+    setExportFile(makeFile(csvFilename(), csv, 'text/csv'));
+    setConfirmCsvExport(false);
+  };
+
   const doDownload = (file: File) => {
-    void file.text().then((text) => downloadText(file.name, text));
-    toast('Backup downloaded');
+    void file.text().then((text) => downloadText(file.name, text, file.type));
+    toast(file.name.endsWith('.csv') ? 'CSV downloaded' : 'Backup downloaded');
     setExportFile(null);
   };
 
@@ -114,7 +126,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
     try {
       const shared = await withPausedLock(() => shareFile(file));
       if (shared) {
-        toast('Backup shared');
+        toast(file.name.endsWith('.csv') ? 'CSV shared' : 'Backup shared');
         setExportFile(null);
       }
     } catch {
@@ -180,13 +192,19 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       </header>
 
       <div className="space-y-7 px-4 pt-5">
-        <Section title="Backup">
+        <Section title="Backup & Export">
           <Row
             icon={<Download className="h-5 w-5" />}
             title="Export encrypted backup"
             subtitle="A .vault.enc file, protected by your master password"
             onClick={() => void prepareExport()}
             trailing={exportBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          />
+          <Row
+            icon={<FileSpreadsheet className="h-5 w-5" />}
+            title="Export plain CSV"
+            subtitle="Unencrypted spreadsheet for other apps or printing"
+            onClick={() => setConfirmCsvExport(true)}
           />
           <Row
             icon={<FileUp className="h-5 w-5" />}
@@ -352,17 +370,30 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       </div>
 
       {/* Export: second step so the share/download tap is a fresh user gesture. */}
-      <Modal open={!!exportFile} onClose={() => setExportFile(null)} title="Backup ready">
+      <Modal
+        open={!!exportFile}
+        onClose={() => setExportFile(null)}
+        title={exportFile?.name.endsWith('.csv') ? 'CSV export ready' : 'Backup ready'}
+      >
         {exportFile && (
           <div className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              <span className="font-mono text-xs">{exportFile.name}</span> is encrypted with your current master
-              password. Keep it somewhere safe, like Google Drive or Files — you’ll need that password to restore it.
+              {exportFile.name.endsWith('.csv') ? (
+                <>
+                  <span className="font-mono text-xs font-semibold">{exportFile.name}</span> contains all your
+                  usernames and passwords in <strong>plain, unencrypted text</strong>. Keep it somewhere secure, or delete it once you’re done.
+                </>
+              ) : (
+                <>
+                  <span className="font-mono text-xs font-semibold">{exportFile.name}</span> is encrypted with your current master
+                  password. Keep it somewhere safe, like Google Drive or Files — you’ll need that password to restore it.
+                </>
+              )}
             </p>
             {canShareFile(exportFile) && (
               <button type="button" className="btn-primary w-full" onClick={() => void doShare(exportFile)}>
                 <Share2 className="h-4 w-4" />
-                Share / Save to Drive
+                Share / Save to Files
               </button>
             )}
             <button
@@ -376,6 +407,25 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={confirmCsvExport}
+        onClose={() => setConfirmCsvExport(false)}
+        title="Export unencrypted CSV?"
+        confirmLabel="Export plain CSV"
+        destructive
+        message={
+          <>
+            <p>
+              This will create a standard CSV file containing <strong>{entryCount} passwords in plain, readable text</strong>.
+            </p>
+            <p className="mt-3 font-medium text-amber-600 dark:text-amber-400">
+              Anyone who accesses this file can see your passwords. Only export this if you need to print or import into another program, and delete it as soon as possible.
+            </p>
+          </>
+        }
+        onConfirm={prepareCsvExport}
+      />
 
       <PasswordPrompt
         open={exportNeedsPassword}
